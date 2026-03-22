@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>🎨 Pinta a Bandeira</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800;900&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+:root{
+  --bg:#fdf8ee;
+  --paper:#fffdf5;
+  --ink:#1a1a2e;
+  --gold:#f5a623;
+  --green:#27ae60;
+  --red:#e74c3c;
+}
+html,body{width:100%;min-height:100%;background:var(--bg);font-family:'Nunito',sans-serif;color:var(--ink);}
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(ellipse at 15% 20%,rgba(245,166,35,.07),transparent 55%),
+             radial-gradient(ellipse at 85% 80%,rgba(39,174,96,.06),transparent 55%);}
+
+#app{position:relative;z-index:1;max-width:640px;margin:0 auto;padding:12px 14px 40px;}
+
+header{text-align:center;padding:14px 0 6px;}
+header h1{font-family:'Baloo 2',cursive;font-size:clamp(22px,6vw,36px);color:var(--ink);line-height:1.1;}
+header h1 em{color:var(--gold);font-style:normal;}
+header p{color:rgba(26,26,46,.45);font-size:clamp(11px,3vw,13px);margin-top:3px;}
+
+/* ── PICKER — grelha de cards ── */
+#picker{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(clamp(80px,18vw,108px),1fr));
+  gap:8px;margin:10px 0 14px;}
+.pick-btn{
+  font-family:'Baloo 2',cursive;
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:8px 4px 7px;border-radius:14px;
+  border:2px solid rgba(26,26,46,.09);
+  background:#fff;color:rgba(26,26,46,.60);
+  cursor:pointer;transition:all .15s;
+  box-shadow:0 2px 8px rgba(0,0,0,.05);
+  font-size:clamp(9px,2.2vw,11px);line-height:1.2;text-align:center;}
+.pick-btn .pe{font-size:clamp(22px,6vw,30px);line-height:1;}
+.pick-btn:hover{border-color:var(--gold);color:var(--ink);transform:translateY(-2px);
+  box-shadow:0 4px 14px rgba(245,166,35,.20);}
+.pick-btn.active{background:linear-gradient(135deg,rgba(245,166,35,.18),rgba(245,166,35,.08));
+  border-color:var(--gold);color:var(--ink);font-weight:800;
+  box-shadow:0 4px 16px rgba(245,166,35,.25);}
+.pick-btn.done-flag{border-color:var(--green);background:linear-gradient(135deg,rgba(39,174,96,.12),rgba(39,174,96,.04));}
+.pick-btn.done-flag::after{content:'✓';position:absolute;top:4px;right:6px;
+  color:var(--green);font-size:10px;font-weight:900;}
+.pick-btn{position:relative;}
+
+#card{background:var(--paper);border-radius:22px;border:2px solid rgba(26,26,46,.07);
+  box-shadow:0 6px 32px rgba(0,0,0,.09);padding:16px 14px 16px;}
+
+#flagTitle{font-family:'Baloo 2',cursive;font-size:clamp(17px,4.5vw,24px);
+  text-align:center;margin-bottom:12px;display:flex;align-items:center;justify-content:center;gap:6px;}
+
+#svgWrap{background:#ece8db;border-radius:14px;border:3px solid rgba(26,26,46,.12);
+  overflow:hidden;box-shadow:inset 0 2px 10px rgba(0,0,0,.07);position:relative;}
+#flagSvg{display:block;width:100%;height:auto;cursor:crosshair;}
+
+.zone{stroke:#2a2a3e;stroke-width:2;cursor:pointer;transition:filter .12s,opacity .15s;}
+.zone:hover{filter:brightness(.80);}
+.zone.done{stroke-width:1;cursor:default;opacity:0.95;}
+.zone.done:hover{filter:none;}
+/* Highlight zonas do número selecionado */
+.zone.highlight{stroke:var(--gold);stroke-width:3;filter:drop-shadow(0 0 4px rgba(245,166,35,.6));}
+.zone.highlight.done{stroke:var(--green);stroke-width:2;filter:none;}
+
+.zlabel{font-family:'Baloo 2',cursive;font-weight:900;font-size:16px;
+  text-anchor:middle;dominant-baseline:central;pointer-events:none;
+  fill:#1a1a2e;paint-order:stroke fill;
+  stroke:rgba(255,255,255,.9);stroke-width:4px;stroke-linejoin:round;}
+
+/* Visto nas zonas completas */
+.zdone-icon{font-family:'Baloo 2',cursive;font-size:14px;font-weight:900;
+  text-anchor:middle;dominant-baseline:central;pointer-events:none;
+  fill:rgba(39,174,96,0.7);paint-order:stroke fill;
+  stroke:rgba(255,255,255,.6);stroke-width:3px;}
+
+@keyframes flashOk{0%{opacity:1;}30%{opacity:.3;}100%{opacity:1;}}
+@keyframes flashErr{0%,100%{opacity:1;}25%,75%{opacity:.25;}}
+.flash-ok{animation:flashOk .35s ease;}
+.flash-err{animation:flashErr .4s ease;}
+
+#progWrap{display:flex;align-items:center;gap:8px;margin:10px 0 0;
+  font-family:'Baloo 2',cursive;font-size:12px;color:rgba(26,26,46,.45);}
+#progBar{flex:1;height:8px;background:rgba(26,26,46,.08);border-radius:4px;overflow:hidden;}
+#progFill{height:100%;width:0%;background:linear-gradient(90deg,var(--gold),var(--green));
+  border-radius:4px;transition:width .4s cubic-bezier(.4,0,.2,1);}
+
+#paletteSection{margin-top:14px;}
+#paletteTitle{font-family:'Baloo 2',cursive;font-size:11px;letter-spacing:.8px;
+  text-transform:uppercase;color:rgba(26,26,46,.38);text-align:center;margin-bottom:8px;}
+#palette{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;}
+
+.swatch{width:clamp(44px,12vw,56px);height:clamp(44px,12vw,56px);border-radius:50%;
+  cursor:pointer;border:3px solid rgba(26,26,46,.10);position:relative;
+  transition:transform .15s,box-shadow .15s,border-color .15s;
+  box-shadow:0 3px 10px rgba(0,0,0,.12);}
+.swatch:hover{transform:scale(1.12);}
+.swatch.sel{border-color:var(--ink);border-width:3px;transform:scale(1.20);
+  box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink),0 6px 20px rgba(0,0,0,.22);}
+.swatch-num{position:absolute;bottom:-3px;right:-3px;
+  background:var(--ink);color:#fff;border-radius:50%;
+  width:18px;height:18px;display:flex;align-items:center;justify-content:center;
+  font-family:'Baloo 2',cursive;font-size:9px;font-weight:900;border:2px solid var(--bg);}
+
+#legend{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;
+  margin-top:9px;background:rgba(26,26,46,.04);border-radius:10px;padding:7px 8px;}
+.leg{display:flex;align-items:center;gap:4px;
+  font-family:'Baloo 2',cursive;font-size:11px;color:rgba(26,26,46,.5);}
+.leg-dot{width:13px;height:13px;border-radius:50%;border:1.5px solid rgba(26,26,46,.15);flex-shrink:0;}
+
+#instruction{text-align:center;font-family:'Baloo 2',cursive;font-size:13px;
+  color:rgba(26,26,46,.4);margin-top:10px;min-height:20px;transition:color .2s;}
+#instruction.warn{color:var(--red);}
+
+/* ── RESULT — overlay ── */
+#resultOverlay{display:none;position:fixed;inset:0;z-index:50;
+  background:rgba(253,248,238,0.88);backdrop-filter:blur(8px);
+  align-items:center;justify-content:center;padding:20px;}
+#resultOverlay.show{display:flex;animation:overlayIn .35s ease both;}
+@keyframes overlayIn{from{opacity:0;}to{opacity:1;}}
+#resultCard{background:var(--paper);border-radius:28px;
+  border:3px solid rgba(39,174,96,.30);
+  box-shadow:0 20px 60px rgba(0,0,0,.15);
+  padding:clamp(24px,6vw,40px) clamp(20px,6vw,40px);
+  text-align:center;width:min(420px,96%);
+  animation:popIn .4s cubic-bezier(.34,1.56,.64,1) both;}
+@keyframes popIn{from{opacity:0;transform:scale(.85);}to{opacity:1;transform:scale(1);}}
+#resultCard .big-emoji{font-size:clamp(52px,14vw,72px);margin-bottom:8px;display:block;}
+#resultCard h2{font-family:'Baloo 2',cursive;font-size:clamp(22px,6vw,32px);color:var(--green);margin-bottom:6px;}
+#resultCard p{color:rgba(26,26,46,.55);font-size:clamp(12px,3vw,15px);margin-bottom:18px;line-height:1.5;}
+
+#btns{display:flex;gap:10px;justify-content:center;margin-top:13px;flex-wrap:wrap;}
+.btn-main{font-family:'Baloo 2',cursive;font-size:clamp(13px,3.5vw,17px);
+  background:linear-gradient(135deg,var(--gold),#e8921a);
+  border:none;color:#fff;padding:11px 28px;border-radius:50px;cursor:pointer;
+  box-shadow:0 5px 18px rgba(245,166,35,.4);transition:transform .1s;touch-action:manipulation;}
+.btn-main:active{transform:scale(.96);}
+.btn-sec{font-family:'Baloo 2',cursive;font-size:clamp(11px,3vw,14px);
+  background:#fff;border:2px solid rgba(26,26,46,.10);
+  color:rgba(26,26,46,.5);padding:9px 20px;border-radius:50px;cursor:pointer;
+  transition:all .15s;touch-action:manipulation;}
+.btn-sec:hover{border-color:var(--gold);color:var(--ink);}
+
+.cf{position:fixed;z-index:999;pointer-events:none;border-radius:2px;
+  animation:cfFall linear forwards;}
+@keyframes cfFall{0%{transform:translateY(-20px) rotate(0deg);opacity:1;}
+  100%{transform:translateY(110vh) rotate(720deg);opacity:0;}}
+
+/* VANBERTO */
+#vbArea{display:flex;align-items:center;gap:12px;justify-content:center;margin:6px 0 14px;}
+#vbRobot{width:clamp(44px,11vw,60px);animation:vbFloat 3s ease-in-out infinite;flex-shrink:0;
+  filter:drop-shadow(0 4px 12px rgba(245,166,35,0.3));}
+@keyframes vbFloat{0%,100%{transform:translateY(0);}50%{transform:translateY(-7px);}}
+@keyframes vbBlink{0%,92%,100%{transform:scaleY(0);}95%{transform:scaleY(1);}}
+@keyframes waveVB{0%{transform:rotate(0);}25%{transform:rotate(-20deg);}50%{transform:rotate(0);}75%{transform:rotate(-20deg);}100%{transform:rotate(0);}}
+@keyframes vbDance{0%{transform:translateY(0) rotate(0);}20%{transform:translateY(-14px) rotate(-10deg);}40%{transform:translateY(0) rotate(0);}60%{transform:translateY(-14px) rotate(10deg);}80%{transform:translateY(0) rotate(0);}100%{transform:translateY(0) rotate(0);}}
+@keyframes vbShake{0%,100%{transform:translateX(0);}20%{transform:translateX(-6px) rotate(-5deg);}40%{transform:translateX(6px) rotate(5deg);}60%{transform:translateX(-6px) rotate(-5deg);}80%{transform:translateX(6px) rotate(5deg);}}
+#vbBalloon{background:rgba(255,253,245,0.95);border:2px solid rgba(245,166,35,0.4);
+  border-radius:16px;padding:9px 14px;font-family:'Baloo 2',cursive;color:var(--ink);
+  font-size:clamp(11px,3vw,13px);text-align:left;position:relative;
+  max-width:min(280px,65vw);line-height:1.45;
+  box-shadow:0 4px 16px rgba(0,0,0,0.08);transition:all .3s;}
+#vbBalloon::before{content:'';position:absolute;left:-11px;top:16px;
+  border-top:7px solid transparent;border-bottom:7px solid transparent;
+  border-right:12px solid rgba(245,166,35,0.4);}
+
+/* Menu link */
+#menuLink{display:flex;align-items:center;justify-content:center;gap:6px;
+  margin-top:4px;margin-bottom:2px;
+  font-family:'Baloo 2',cursive;font-size:12px;color:rgba(26,26,46,.35);
+  text-decoration:none;transition:color .15s;}
+#menuLink:hover{color:var(--gold);}
+
+.credit{text-align:center;color:rgba(26,26,46,.18);font-size:11px;
+  margin-top:16px;font-family:'Baloo 2',cursive;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🎨 Pinta a <em>Bandeira</em></h1>
+    <p>Escolhe uma cor na paleta e clica na zona com o mesmo número</p>
+  </header>
+  <div id="picker"></div>
+
+  <!-- VanBerto -->
+  <div id="vbArea">
+    <div id="vbRobot">
+      <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="vbBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e5f2ff"/><stop offset="100%" stop-color="#bfdbfe"/></linearGradient>
+          <linearGradient id="vbVg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient>
+        </defs>
+        <circle cx="40" cy="40" r="34" fill="rgba(245,166,35,0.15)"/>
+        <rect x="18" y="30" width="44" height="32" rx="14" fill="url(#vbBg)"/>
+        <circle cx="40" cy="46" r="7" fill="#9ca3af"/>
+        <rect x="22" y="10" width="36" height="26" rx="13" fill="url(#vbBg)"/>
+        <rect x="26" y="15" width="28" height="16" rx="8" fill="url(#vbVg)"/>
+        <rect x="26" y="15" width="28" height="16" rx="8" fill="#e5f2ff" opacity="0.9" style="transform-origin:40px 23px;animation:vbBlink 5s ease-in-out infinite;"/>
+        <circle cx="33" cy="23" r="2.5" fill="#0f172a"/>
+        <circle cx="47" cy="23" r="2.5" fill="#0f172a"/>
+        <line x1="40" y1="10" x2="40" y2="4" stroke="#f5a623" stroke-width="2"/>
+        <circle cx="40" cy="3" r="2.5" fill="#f5a623"/>
+        <rect x="12" y="34" width="6" height="20" rx="3" fill="#e5e7eb"/>
+        <rect x="62" y="34" width="6" height="20" rx="3" fill="#e5e7eb" style="transform-origin:65px 44px;animation:waveVB 1.5s ease-in-out infinite;"/>
+        <rect x="22" y="58" width="12" height="8" rx="3" fill="#1f2937"/>
+        <rect x="46" y="58" width="12" height="8" rx="3" fill="#1f2937"/>
+      </svg>
+    </div>
+    <div id="vbBalloon">Olá! Sou o VanBerto 🤖<br>Escolhe uma cor e pinta!</div>
+  </div>
+
+  <div id="card">
+    <div id="flagTitle"></div>
+    <div id="svgWrap">
+      <svg id="flagSvg" viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div id="progWrap">
+      <span id="progTxt">0 / 0</span>
+      <div id="progBar"><div id="progFill"></div></div>
+      <span id="progPct">0%</span>
+    </div>
+    <div id="paletteSection">
+      <div id="paletteTitle">🎨 Paleta de cores</div>
+      <div id="palette"></div>
+      <div id="legend"></div>
+    </div>
+    <div id="instruction">👆 Escolhe uma cor na paleta acima</div>
+  </div>
+  <div id="result" style="display:none"><!-- legacy --></div>
+  <div id="btns">
+    <button class="btn-sec" onclick="resetCurrent()">🔄 Apagar</button>
+  </div>
+  <a href="index.html" id="menuLink">🏠 Menu de Jogos</a>
+  <p class="credit">Professora: Vanda Várzea</p>
+</div>
+
+<!-- RESULT OVERLAY -->
+<div id="resultOverlay">
+  <div id="resultCard">
+    <span class="big-emoji" id="resultEmoji">🎉</span>
+    <h2 id="resultTitle">Perfeito!</h2>
+    <p id="resultText"></p>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+      <button class="btn-main" id="btnNext" onclick="nextFlag()" style="display:none">Próxima Bandeira →</button>
+      <button class="btn-sec" onclick="closeResult()">🔄 Pintar outra vez</button>
+    </div>
+  </div>
+</div>
+<script>
+const FLAGS = [
+  // ── FAIXAS VERTICAIS (3 faixas) ──────────────────────
+  {
+    name:'França', emoji:'🇫🇷',
+    colors:[{id:1,hex:'#002395',label:'Azul'},{id:2,hex:'#EEEEEE',label:'Branco'},{id:3,hex:'#ED2939',label:'Vermelho'}],
+    zones:[
+      {id:'fr_b', colorId:1, lx:67,  ly:130, d:'M0,0 H133 V260 H0 Z'},
+      {id:'fr_w', colorId:2, lx:200, ly:130, d:'M133,0 H267 V260 H133 Z'},
+      {id:'fr_r', colorId:3, lx:333, ly:130, d:'M267,0 H400 V260 H267 Z'},
+    ]
+  },
+  {
+    name:'Itália', emoji:'🇮🇹',
+    colors:[{id:1,hex:'#009246',label:'Verde'},{id:2,hex:'#EEEEEE',label:'Branco'},{id:3,hex:'#CE2B37',label:'Vermelho'}],
+    zones:[
+      {id:'it_g', colorId:1, lx:67,  ly:130, d:'M0,0 H133 V260 H0 Z'},
+      {id:'it_w', colorId:2, lx:200, ly:130, d:'M133,0 H267 V260 H133 Z'},
+      {id:'it_r', colorId:3, lx:333, ly:130, d:'M267,0 H400 V260 H267 Z'},
+    ]
+  },
+  {
+    name:'Irlanda', emoji:'🇮🇪',
+    colors:[{id:1,hex:'#169B62',label:'Verde'},{id:2,hex:'#EEEEEE',label:'Branco'},{id:3,hex:'#FF883E',label:'Laranja'}],
+    zones:[
+      {id:'ie_g', colorId:1, lx:67,  ly:130, d:'M0,0 H133 V260 H0 Z'},
+      {id:'ie_w', colorId:2, lx:200, ly:130, d:'M133,0 H267 V260 H133 Z'},
+      {id:'ie_o', colorId:3, lx:333, ly:130, d:'M267,0 H400 V260 H267 Z'},
+    ]
+  },
+  {
+    name:'Bélgica', emoji:'🇧🇪',
+    colors:[{id:1,hex:'#1a1a1a',label:'Preto'},{id:2,hex:'#FAE042',label:'Amarelo'},{id:3,hex:'#EF3340',label:'Vermelho'}],
+    zones:[
+      {id:'be_b', colorId:1, lx:57,  ly:130, d:'M0,0 H114 V260 H0 Z'},
+      {id:'be_y', colorId:2, lx:200, ly:130, d:'M114,0 H286 V260 H114 Z'},
+      {id:'be_r', colorId:3, lx:343, ly:130, d:'M286,0 H400 V260 H286 Z'},
+    ]
+  },
+  {
+    name:'Roménia', emoji:'🇷🇴',
+    colors:[{id:1,hex:'#002B7F',label:'Azul'},{id:2,hex:'#FCD116',label:'Amarelo'},{id:3,hex:'#CE1126',label:'Vermelho'}],
+    zones:[
+      {id:'ro_b', colorId:1, lx:67,  ly:130, d:'M0,0 H133 V260 H0 Z'},
+      {id:'ro_y', colorId:2, lx:200, ly:130, d:'M133,0 H267 V260 H133 Z'},
+      {id:'ro_r', colorId:3, lx:333, ly:130, d:'M267,0 H400 V260 H267 Z'},
+    ]
+  },
+  // ── FAIXAS HORIZONTAIS (3 faixas) ────────────────────
+  {
+    name:'Alemanha', emoji:'🇩🇪',
+    colors:[{id:1,hex:'#111111',label:'Preto'},{id:2,hex:'#DD0000',label:'Vermelho'},{id:3,hex:'#FFCE00',label:'Amarelo'}],
+    zones:[
+      {id:'de_b', colorId:1, lx:200, ly:43,  d:'M0,0 H400 V87 H0 Z'},
+      {id:'de_r', colorId:2, lx:200, ly:130, d:'M0,87 H400 V173 H0 Z'},
+      {id:'de_y', colorId:3, lx:200, ly:217, d:'M0,173 H400 V260 H0 Z'},
+    ]
+  },
+  {
+    name:'Países Baixos', emoji:'🇳🇱',
+    colors:[{id:1,hex:'#AE1C28',label:'Vermelho'},{id:2,hex:'#EEEEEE',label:'Branco'},{id:3,hex:'#21468B',label:'Azul'}],
+    zones:[
+      {id:'nl_r', colorId:1, lx:200, ly:43,  d:'M0,0 H400 V87 H0 Z'},
+      {id:'nl_w', colorId:2, lx:200, ly:130, d:'M0,87 H400 V173 H0 Z'},
+      {id:'nl_b', colorId:3, lx:200, ly:217, d:'M0,173 H400 V260 H0 Z'},
+    ]
+  },
+  {
+    name:'Polónia', emoji:'🇵🇱',
+    colors:[{id:1,hex:'#EEEEEE',label:'Branco'},{id:2,hex:'#DC143C',label:'Vermelho'}],
+    zones:[
+      {id:'pl_w', colorId:1, lx:200, ly:65,  d:'M0,0 H400 V130 H0 Z'},
+      {id:'pl_r', colorId:2, lx:200, ly:195, d:'M0,130 H400 V260 H0 Z'},
+    ]
+  },
+  {
+    name:'Áustria', emoji:'🇦🇹',
+    colors:[{id:1,hex:'#ED2939',label:'Vermelho'},{id:2,hex:'#EEEEEE',label:'Branco'}],
+    zones:[
+      {id:'at_r1', colorId:1, lx:200, ly:43,  d:'M0,0 H400 V87 H0 Z'},
+      {id:'at_w',  colorId:2, lx:200, ly:130, d:'M0,87 H400 V173 H0 Z'},
+      {id:'at_r2', colorId:1, lx:200, ly:217, d:'M0,173 H400 V260 H0 Z'},
+    ]
+  },
+  {
+    name:'Hungria', emoji:'🇭🇺',
+    colors:[{id:1,hex:'#CE2939',label:'Vermelho'},{id:2,hex:'#EEEEEE',label:'Branco'},{id:3,hex:'#477050',label:'Verde'}],
+    zones:[
+      {id:'hu_r', colorId:1, lx:200, ly:43,  d:'M0,0 H400 V87 H0 Z'},
+      {id:'hu_w', colorId:2, lx:200, ly:130, d:'M0,87 H400 V173 H0 Z'},
+      {id:'hu_g', colorId:3, lx:200, ly:217, d:'M0,173 H400 V260 H0 Z'},
+    ]
+  },
+  {
+    name:'Bulgária', emoji:'🇧🇬',
+    colors:[{id:1,hex:'#EEEEEE',label:'Branco'},{id:2,hex:'#00966E',label:'Verde'},{id:3,hex:'#D62612',label:'Vermelho'}],
+    zones:[
+      {id:'bg_w', colorId:1, lx:200, ly:43,  d:'M0,0 H400 V87 H0 Z'},
+      {id:'bg_g', colorId:2, lx:200, ly:130, d:'M0,87 H400 V173 H0 Z'},
+      {id:'bg_r', colorId:3, lx:200, ly:217, d:'M0,173 H400 V260 H0 Z'},
+    ]
+  },
+  {
+    name:'Estónia', emoji:'🇪🇪',
+    colors:[{id:1,hex:'#0072CE',label:'Azul'},{id:2,hex:'#111111',label:'Preto'},{id:3,hex:'#EEEEEE',label:'Branco'}],
+    zones:[
+      {id:'ee_b', colorId:1, lx:200, ly:43,  d:'M0,0 H400 V87 H0 Z'},
+      {id:'ee_k', colorId:2, lx:200, ly:130, d:'M0,87 H400 V173 H0 Z'},
+      {id:'ee_w', colorId:3, lx:200, ly:217, d:'M0,173 H400 V260 H0 Z'},
+    ]
+  },
+  {
+    name:'Lituânia', emoji:'🇱🇹',
+    colors:[{id:1,hex:'#FDB913',label:'Amarelo'},{id:2,hex:'#006A44',label:'Verde'},{id:3,hex:'#C1272D',label:'Vermelho'}],
+    zones:[
+      {id:'lt_y', colorId:1, lx:200, ly:43,  d:'M0,0 H400 V87 H0 Z'},
+      {id:'lt_g', colorId:2, lx:200, ly:130, d:'M0,87 H400 V173 H0 Z'},
+      {id:'lt_r', colorId:3, lx:200, ly:217, d:'M0,173 H400 V260 H0 Z'},
+    ]
+  },
+  {
+    name:'Luxemburgo', emoji:'🇱🇺',
+    colors:[{id:1,hex:'#EF3340',label:'Vermelho'},{id:2,hex:'#EEEEEE',label:'Branco'},{id:3,hex:'#00A3E0',label:'Azul claro'}],
+    zones:[
+      {id:'lu_r', colorId:1, lx:200, ly:43,  d:'M0,0 H400 V87 H0 Z'},
+      {id:'lu_w', colorId:2, lx:200, ly:130, d:'M0,87 H400 V173 H0 Z'},
+      {id:'lu_b', colorId:3, lx:200, ly:217, d:'M0,173 H400 V260 H0 Z'},
+    ]
+  },
+  {
+    name:'Letónia', emoji:'🇱🇻',
+    colors:[{id:1,hex:'#9E3039',label:'Carmim'},{id:2,hex:'#EEEEEE',label:'Branco'}],
+    zones:[
+      {id:'lv_r1', colorId:1, lx:200, ly:52,  d:'M0,0 H400 V104 H0 Z'},
+      {id:'lv_w',  colorId:2, lx:200, ly:130, d:'M0,104 H400 V156 H0 Z'},
+      {id:'lv_r2', colorId:1, lx:200, ly:208, d:'M0,156 H400 V260 H0 Z'},
+    ]
+  },
+  // ── CRUZES ESCANDINAVAS ───────────────────────────────
+  {
+    name:'Suécia', emoji:'🇸🇪',
+    colors:[{id:1,hex:'#006AA7',label:'Azul'},{id:2,hex:'#FECC02',label:'Amarelo'}],
+    zones:[
+      {id:'se_b1', colorId:1, lx:62,  ly:55,  d:'M0,0 H133 V110 H0 Z'},
+      {id:'se_b2', colorId:1, lx:296, ly:55,  d:'M183,0 H400 V110 H183 Z'},
+      {id:'se_b3', colorId:1, lx:62,  ly:205, d:'M0,150 H133 V260 H0 Z'},
+      {id:'se_b4', colorId:1, lx:296, ly:205, d:'M183,150 H400 V260 H183 Z'},
+      {id:'se_ch', colorId:2, lx:200, ly:130, d:'M0,110 H400 V150 H0 Z'},
+      {id:'se_cv', colorId:2, lx:158, ly:55,  d:'M133,0 H183 V260 H133 Z'},
+    ]
+  },
+  {
+    name:'Dinamarca', emoji:'🇩🇰',
+    colors:[{id:1,hex:'#C60C30',label:'Vermelho'},{id:2,hex:'#EEEEEE',label:'Branco'}],
+    zones:[
+      {id:'dk_r1', colorId:1, lx:62,  ly:55,  d:'M0,0 H133 V110 H0 Z'},
+      {id:'dk_r2', colorId:1, lx:296, ly:55,  d:'M183,0 H400 V110 H183 Z'},
+      {id:'dk_r3', colorId:1, lx:62,  ly:205, d:'M0,150 H133 V260 H0 Z'},
+      {id:'dk_r4', colorId:1, lx:296, ly:205, d:'M183,150 H400 V260 H183 Z'},
+      {id:'dk_ch', colorId:2, lx:200, ly:130, d:'M0,110 H400 V150 H0 Z'},
+      {id:'dk_cv', colorId:2, lx:158, ly:55,  d:'M133,0 H183 V260 H133 Z'},
+    ]
+  },
+  {
+    name:'Finlândia', emoji:'🇫🇮',
+    colors:[{id:1,hex:'#EEEEEE',label:'Branco'},{id:2,hex:'#003580',label:'Azul'}],
+    zones:[
+      {id:'fi_w1', colorId:1, lx:62,  ly:55,  d:'M0,0 H133 V110 H0 Z'},
+      {id:'fi_w2', colorId:1, lx:296, ly:55,  d:'M183,0 H400 V110 H183 Z'},
+      {id:'fi_w3', colorId:1, lx:62,  ly:205, d:'M0,150 H133 V260 H0 Z'},
+      {id:'fi_w4', colorId:1, lx:296, ly:205, d:'M183,150 H400 V260 H183 Z'},
+      {id:'fi_ch', colorId:2, lx:200, ly:130, d:'M0,110 H400 V150 H0 Z'},
+      {id:'fi_cv', colorId:2, lx:158, ly:55,  d:'M133,0 H183 V260 H133 Z'},
+    ]
+  },
+  // ── ESPECIAIS ─────────────────────────────────────────
+  {
+    name:'Espanha', emoji:'🇪🇸',
+    colors:[{id:1,hex:'#AA151B',label:'Vermelho'},{id:2,hex:'#F1BF00',label:'Amarelo'}],
+    zones:[
+      {id:'es_r1', colorId:1, lx:200, ly:33,  d:'M0,0 H400 V65 H0 Z'},
+      {id:'es_y',  colorId:2, lx:200, ly:130, d:'M0,65 H400 V195 H0 Z'},
+      {id:'es_r2', colorId:1, lx:200, ly:228, d:'M0,195 H400 V260 H0 Z'},
+    ]
+  },
+  {
+    name:'Grécia', emoji:'🇬🇷',
+    colors:[{id:1,hex:'#0D5EAF',label:'Azul'},{id:2,hex:'#EEEEEE',label:'Branco'}],
+    zones:[
+      {id:'gr1',  colorId:1, lx:270, ly:14,  d:'M0,0 H400 V29 H0 Z'},
+      {id:'gr2',  colorId:2, lx:270, ly:43,  d:'M0,29 H400 V58 H0 Z'},
+      {id:'gr3',  colorId:1, lx:270, ly:72,  d:'M0,58 H400 V87 H0 Z'},
+      {id:'gr4',  colorId:2, lx:270, ly:101, d:'M0,87 H400 V116 H0 Z'},
+      {id:'gr5',  colorId:1, lx:270, ly:130, d:'M0,116 H400 V145 H0 Z'},
+      {id:'gr6',  colorId:2, lx:270, ly:159, d:'M0,145 H400 V174 H0 Z'},
+      {id:'gr7',  colorId:1, lx:270, ly:188, d:'M0,174 H400 V203 H0 Z'},
+      {id:'gr8',  colorId:2, lx:270, ly:217, d:'M0,203 H400 V232 H0 Z'},
+      {id:'gr9',  colorId:1, lx:270, ly:246, d:'M0,232 H400 V260 H0 Z'},
+      {id:'gr10', colorId:1, lx:72,  ly:72,  d:'M0,0 H144 V145 H0 Z'},
+      {id:'gr11', colorId:2, lx:72,  ly:72,  d:'M0,58 H144 V87 H0 Z'},
+      {id:'gr12', colorId:2, lx:72,  ly:40,  d:'M58,0 H86 V145 H58 Z'},
+    ]
+  },
+  {
+    name:'República Checa', emoji:'🇨🇿',
+    colors:[{id:1,hex:'#EEEEEE',label:'Branco'},{id:2,hex:'#D7141A',label:'Vermelho'},{id:3,hex:'#11457E',label:'Azul'}],
+    zones:[
+      {id:'cz_w', colorId:1, lx:250, ly:65,  d:'M0,0 H400 V130 H0 Z'},
+      {id:'cz_r', colorId:2, lx:250, ly:195, d:'M0,130 H400 V260 H0 Z'},
+      {id:'cz_b', colorId:3, lx:90,  ly:130, d:'M0,0 L176,130 L0,260 Z'},
+    ]
+  },
+  // ── MAIS BANDEIRAS ────────────────────────────────────
+  {
+    name:'Portugal', emoji:'🇵🇹',
+    colors:[{id:1,hex:'#006600',label:'Verde'},{id:2,hex:'#C8102E',label:'Vermelho'}],
+    zones:[
+      {id:'pt_g', colorId:1, lx:80,  ly:130, d:'M0,0 H160 V260 H0 Z'},
+      {id:'pt_r', colorId:2, lx:280, ly:130, d:'M160,0 H400 V260 H160 Z'},
+    ]
+  },
+  {
+    name:'Croácia', emoji:'🇭🇷',
+    colors:[{id:1,hex:'#FF0000',label:'Vermelho'},{id:2,hex:'#EEEEEE',label:'Branco'},{id:3,hex:'#171796',label:'Azul'}],
+    zones:[
+      {id:'hr_r', colorId:1, lx:200, ly:43,  d:'M0,0 H400 V87 H0 Z'},
+      {id:'hr_w', colorId:2, lx:200, ly:130, d:'M0,87 H400 V173 H0 Z'},
+      {id:'hr_b', colorId:3, lx:200, ly:217, d:'M0,173 H400 V260 H0 Z'},
+    ]
+  },
+  {
+    name:'Eslovénia', emoji:'🇸🇮',
+    colors:[{id:1,hex:'#003DA5',label:'Azul'},{id:2,hex:'#EEEEEE',label:'Branco'},{id:3,hex:'#ED1C24',label:'Vermelho'}],
+    zones:[
+      {id:'si_b', colorId:1, lx:200, ly:43,  d:'M0,0 H400 V87 H0 Z'},
+      {id:'si_w', colorId:2, lx:200, ly:130, d:'M0,87 H400 V173 H0 Z'},
+      {id:'si_r', colorId:3, lx:200, ly:217, d:'M0,173 H400 V260 H0 Z'},
+    ]
+  },
+  {
+    name:'Eslováquia', emoji:'🇸🇰',
+    colors:[{id:1,hex:'#EEEEEE',label:'Branco'},{id:2,hex:'#0B4EA2',label:'Azul'},{id:3,hex:'#EE1C25',label:'Vermelho'}],
+    zones:[
+      {id:'sk_w', colorId:1, lx:200, ly:43,  d:'M0,0 H400 V87 H0 Z'},
+      {id:'sk_b', colorId:2, lx:200, ly:130, d:'M0,87 H400 V173 H0 Z'},
+      {id:'sk_r', colorId:3, lx:200, ly:217, d:'M0,173 H400 V260 H0 Z'},
+    ]
+  },
+  {
+    name:'Malta', emoji:'🇲🇹',
+    colors:[{id:1,hex:'#EEEEEE',label:'Branco'},{id:2,hex:'#CF142B',label:'Vermelho'}],
+    zones:[
+      {id:'mt_w', colorId:1, lx:100, ly:130, d:'M0,0 H200 V260 H0 Z'},
+      {id:'mt_r', colorId:2, lx:300, ly:130, d:'M200,0 H400 V260 H200 Z'},
+    ]
+  },
+  {
+    name:'Estónia', emoji:'🇪🇪',
+    colors:[{id:1,hex:'#0072CE',label:'Azul'},{id:2,hex:'#111111',label:'Preto'},{id:3,hex:'#EEEEEE',label:'Branco'}],
+    zones:[
+      {id:'ee_b', colorId:1, lx:200, ly:43,  d:'M0,0 H400 V87 H0 Z'},
+      {id:'ee_k', colorId:2, lx:200, ly:130, d:'M0,87 H400 V173 H0 Z'},
+      {id:'ee_w', colorId:3, lx:200, ly:217, d:'M0,173 H400 V260 H0 Z'},
+    ]
+  },
+];
+let currentIdx = 0;
+let selColor   = null;
+let zoneState  = {};
+const doneFlagSet = new Set(); // bandeiras já completas
+
+// ── INIT ────────────────────────────────────────────────
+function init(){
+  const wrap = document.getElementById('picker');
+  FLAGS.forEach((f,i)=>{
+    const b = document.createElement('button');
+    b.className = 'pick-btn';
+    b.innerHTML = '<span class="pe">'+f.emoji+'</span>'+f.name;
+    b.id = 'pick-'+i;
+    b.onclick = ()=> loadFlag(i);
+    wrap.appendChild(b);
+  });
+  loadFlag(0);
+}
+
+// ── CARREGAR BANDEIRA ───────────────────────────────────
+function loadFlag(idx){
+  currentIdx = idx;
+  selColor = null;
+  const flag = FLAGS[idx];
+
+  // Reset estado
+  zoneState = {};
+  flag.zones.forEach(z=> zoneState[z.id]=null);
+
+  document.getElementById('resultOverlay').classList.remove('show');
+  document.getElementById('flagTitle').textContent = flag.emoji+' '+flag.name;
+  document.getElementById('result').style.display  = 'none';
+  document.getElementById('btnNext').style.display = 'none';
+  setMsg('👆 Escolhe uma cor na paleta', false);
+  vbLoad(flag.name);
+  speak('Vamos pintar a bandeira de '+flag.name);
+
+  // Sync picker
+  FLAGS.forEach((_,i)=> document.getElementById('pick-'+i).classList.toggle('active',i===idx));
+
+  buildSVG(flag);
+  buildPalette(flag);
+  buildLegend(flag);
+  updateProgress(flag);
+}
+
+// ── CONSTRUIR SVG ───────────────────────────────────────
+function buildSVG(flag){
+  const svg = document.getElementById('flagSvg');
+  svg.innerHTML = '';
+
+  flag.zones.forEach(zone=>{
+    const p = document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('d', zone.d);
+    p.setAttribute('fill','#dad5c2');
+    p.setAttribute('class','zone');
+    p.setAttribute('id','z-'+zone.id);
+    p.addEventListener('click',()=> onZoneClick(zone));
+    svg.appendChild(p);
+
+    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x', zone.lx);
+    t.setAttribute('y', zone.ly);
+    t.setAttribute('class','zlabel');
+    t.setAttribute('id','lbl-'+zone.id);
+    t.textContent = zone.colorId;
+    svg.appendChild(t);
+  });
+
+  // Borda
+  const r = document.createElementNS('http://www.w3.org/2000/svg','rect');
+  r.setAttribute('x','1');r.setAttribute('y','1');
+  r.setAttribute('width','398');r.setAttribute('height','258');
+  r.setAttribute('rx','4');r.setAttribute('fill','none');
+  r.setAttribute('stroke','rgba(26,26,46,.2)');r.setAttribute('stroke-width','2');
+  r.setAttribute('pointer-events','none');
+  svg.appendChild(r);
+}
+
+// ── PALETA ──────────────────────────────────────────────
+function buildPalette(flag){
+  const wrap = document.getElementById('palette');
+  wrap.innerHTML = '';
+  flag.colors.forEach(c=>{
+    const sw = document.createElement('div');
+    sw.className = 'swatch';
+    sw.style.background = c.hex;
+    sw.id = 'sw-'+c.id;
+    const n = document.createElement('span');
+    n.className = 'swatch-num';
+    n.textContent = c.id;
+    sw.appendChild(n);
+    sw.addEventListener('click',()=> selectColor(c));
+    wrap.appendChild(sw);
+  });
+}
+
+function selectColor(c){
+  selColor = c;
+  document.querySelectorAll('.swatch').forEach(s=>s.classList.remove('sel'));
+  const sw = document.getElementById('sw-'+c.id);
+  if(sw) sw.classList.add('sel');
+  setMsg('🖌️ Clica nas zonas marcadas com <strong>'+c.id+'</strong> — '+c.label, false);
+  speak(c.label);
+
+  // Highlight zonas com este número
+  const flag = FLAGS[currentIdx];
+  flag.zones.forEach(z=>{
+    const p = document.getElementById('z-'+z.id);
+    if(!p) return;
+    if(z.colorId === c.id){
+      p.classList.add('highlight');
+    } else {
+      p.classList.remove('highlight');
+    }
+  });
+}
+
+function buildLegend(flag){
+  const bar = document.getElementById('legend');
+  bar.innerHTML = '';
+  flag.colors.forEach(c=>{
+    const d   = document.createElement('div'); d.className='leg';
+    const dot = document.createElement('div'); dot.className='leg-dot'; dot.style.background=c.hex;
+    const lbl = document.createElement('span'); lbl.textContent=c.id+' = '+c.label;
+    d.appendChild(dot);d.appendChild(lbl);bar.appendChild(d);
+  });
+}
+
+// ── CLIQUE NA ZONA ──────────────────────────────────────
+function onZoneClick(zone){
+  if(!selColor){
+    setMsg('⚠️ Primeiro escolhe uma cor na paleta!', true);
+    // Chacoalhar paleta
+    const pal = document.getElementById('palette');
+    pal.style.transform='translateX(-6px)';
+    setTimeout(()=>{pal.style.transform='translateX(6px)';},80);
+    setTimeout(()=>{pal.style.transform='';},160);
+    return;
+  }
+
+  const path = document.getElementById('z-'+zone.id);
+  const lbl  = document.getElementById('lbl-'+zone.id);
+  if(!path) return;
+
+  // ★ SEMPRE pintar com a cor selecionada ★
+  path.setAttribute('fill', selColor.hex);
+  zoneState[zone.id] = selColor.id;
+
+  const correct = selColor.id === zone.colorId;
+
+  if(correct){
+    zoneState[zone.id] = zone.colorId;
+    path.classList.remove('zone','highlight');
+    path.classList.add('done');
+    if(lbl) lbl.style.display = 'none';
+    // Adicionar ✓ na zona completa
+    const svg = document.getElementById('flagSvg');
+    const existingCheck = document.getElementById('chk-'+zone.id);
+    if(!existingCheck){
+      const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+      t.setAttribute('x', zone.lx); t.setAttribute('y', zone.ly);
+      t.setAttribute('class','zdone-icon'); t.setAttribute('id','chk-'+zone.id);
+      t.textContent='✓'; svg.appendChild(t);
+    }
+    path.classList.add('flash-ok');
+    setTimeout(()=> path.classList.remove('flash-ok'), 400);
+    setMsg('✅ Correto! Continua!', false);
+    vbOk();
+    speak(selColor.label+'. Correto!');
+  } else {
+    // Cor errada: fica pintada mas avisa
+    path.classList.add('flash-err');
+    setTimeout(()=> path.classList.remove('flash-err'), 450);
+    setMsg('❌ Cor errada! Podes corrigir.', true);
+    vbErr();
+    speak('Cor errada! Tenta outra.');
+    // Marcar como incorreto (não conta para progresso)
+    zoneState[zone.id] = selColor.id; // armazenar cor errada
+    // Reactivar clicks para poder corrigir
+    path.classList.remove('done');
+    path.classList.add('zone');
+    if(lbl) lbl.style.display = '';
+  }
+
+  updateProgress(FLAGS[currentIdx]);
+}
+
+// ── PROGRESSO ───────────────────────────────────────────
+function updateProgress(flag){
+  const total = flag.zones.length;
+  const done  = flag.zones.filter(z=> zoneState[z.id]===z.colorId).length;
+  const pct   = total>0 ? Math.round(done/total*100) : 0;
+  document.getElementById('progTxt').textContent  = done+' / '+total;
+  document.getElementById('progPct').textContent  = pct+'%';
+  document.getElementById('progFill').style.width = pct+'%';
+  if(done===total && total>0) setTimeout(onComplete,500);
+}
+
+function closeResult(){
+  document.getElementById('resultOverlay').classList.remove('show');
+  resetCurrent();
+}
+
+function onComplete(){
+  doneFlagSet.add(currentIdx);
+  // Marcar no picker
+  const pb = document.getElementById('pick-'+currentIdx);
+  if(pb) pb.classList.add('done-flag');
+
+  const isLast = currentIdx+1 >= FLAGS.length;
+  const allDone = doneFlagSet.size >= FLAGS.length;
+
+  document.getElementById('resultEmoji').textContent  = allDone?'🏆':'🎉';
+  document.getElementById('resultTitle').textContent  = allDone?'Terminaste tudo!':'Perfeito!';
+  document.getElementById('resultText').textContent   = allDone
+    ? 'Pintaste todas as '+FLAGS.length+' bandeiras! Parabéns!'
+    : 'Bandeira de '+FLAGS[currentIdx].name+' pintada corretamente!';
+
+  const btnNext = document.getElementById('btnNext');
+  btnNext.style.display = (isLast||allDone) ? 'none' : 'inline-block';
+
+  document.getElementById('resultOverlay').classList.add('show');
+  confetti();
+  const msg = allDone ? 'Parabéns! Pintaste todas as bandeiras!' : 'Muito bem! Bandeira de '+FLAGS[currentIdx].name+' pintada!';
+  vbSay(allDone ? '🏆 Incrível! Pintaste tudo!' : '🎉 Perfeito! Bandeira de '+FLAGS[currentIdx].name+' completa!');
+  speak(msg);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function nextFlag(){
+  document.getElementById('resultOverlay').classList.remove('show');
+  if(currentIdx+1<FLAGS.length) loadFlag(currentIdx+1);
+}
+function resetCurrent(){ loadFlag(currentIdx); }
+
+function setMsg(html, warn){
+  const el = document.getElementById('instruction');
+  el.innerHTML = html;
+  el.classList.toggle('warn', warn);
+}
+
+// ── CONFETTI ────────────────────────────────────────────
+function confetti(){
+  const cols=['#f5a623','#27ae60','#e74c3c','#2980b9','#9b59b6','#1abc9c'];
+  for(let i=0;i<55;i++){
+    const p=document.createElement('div'); p.className='cf';
+    const s=6+Math.random()*8;
+    p.style.cssText=`left:${Math.random()*100}vw;top:-20px;
+      background:${cols[i%cols.length]};width:${s}px;height:${s}px;
+      border-radius:${Math.random()>.5?'50%':'2px'};
+      animation-duration:${1.6+Math.random()*2}s;
+      animation-delay:${Math.random()*.7}s;`;
+    document.body.appendChild(p);
+    setTimeout(()=>p.remove(),4000);
+  }
+}
+
+// ── VOZ ─────────────────────────────────────────────────
+function speak(txt){
+  if(!txt||!window.speechSynthesis) return;
+  try{
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(txt);
+    u.lang='pt-PT'; u.rate=0.85; u.pitch=1.05;
+    const vs = window.speechSynthesis.getVoices();
+    const pt = vs.find(v=>v.lang==='pt-PT') || vs.find(v=>v.lang.startsWith('pt'));
+    if(pt) u.voice=pt;
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+// ── VANBERTO ─────────────────────────────────────────────
+const VB_IDLE=[
+  'Escolhe uma cor e clica na zona certa! 🎨',
+  'Cada zona tem um número — combina com a cor! 🔢',
+  'Carrega numa cor da paleta para começar! 👇',
+  'Podes corrigir se errares a cor! ✏️',
+];
+const VB_OK=[
+  'Boa pincelada! 🖌️','Correto! Continua! ✅',
+  'Isso mesmo! 🌟','Excelente escolha de cor! 🎨',
+  'Perfeito! 👏','Muito bem! 🌈',
+];
+const VB_ERR=[
+  'Ops, cor errada! Tenta outra! 🎨',
+  'Hmm, não é essa! Olha o número! 🔢',
+  'Quase! Escolhe outra cor! 💪',
+  'Atenção ao número da zona! 👀',
+];
+const VB_LOAD=[
+  'Vamos pintar! Que bandeira bonita! 🏳️',
+  'Nova bandeira! Consegues pintá-la? 🎯',
+  'Boa sorte com esta! 🍀',
+];
+let vbTimer=null;
+
+function vbSay(msg){
+  const el=document.getElementById('vbBalloon');
+  if(el) el.innerHTML=msg;
+  clearTimeout(vbTimer);
+  vbTimer=setTimeout(()=>{ if(el) el.innerHTML=VB_IDLE[Math.floor(Math.random()*VB_IDLE.length)]; },4000);
+}
+function vbOk(){
+  vbSay(VB_OK[Math.floor(Math.random()*VB_OK.length)]);
+  const r=document.getElementById('vbRobot');
+  if(r){r.style.animation='vbDance .8s ease';setTimeout(()=>r.style.animation='vbFloat 3s ease-in-out infinite',850);}
+}
+function vbErr(){
+  vbSay(VB_ERR[Math.floor(Math.random()*VB_ERR.length)]);
+  const r=document.getElementById('vbRobot');
+  if(r){r.style.animation='vbShake .4s ease';setTimeout(()=>r.style.animation='vbFloat 3s ease-in-out infinite',450);}
+}
+function vbLoad(flagName){
+  vbSay(VB_LOAD[Math.floor(Math.random()*VB_LOAD.length)]+' <strong>'+flagName+'</strong>');
+}
+setInterval(()=>{
+  const el=document.getElementById('vbBalloon');
+  if(el&&!selColor) el.innerHTML=VB_IDLE[Math.floor(Math.random()*VB_IDLE.length)];
+},6000);
+
+window.speechSynthesis?.getVoices();
+init();
+</script>
+</body>
+</html>
